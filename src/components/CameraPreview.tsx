@@ -1,12 +1,47 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { useEffect, useState } from 'react';
-import { AppState, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import {
+  AppState,
+  type GestureResponderEvent,
+  Linking,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
 import { colors, fontSize, radius, spacing } from '../theme';
+import { pinchZoom } from '../zoom';
+import { ZoomControls } from './ZoomControls';
+
+// Distance between the first two fingers, or null if there are not exactly two.
+function fingerDistance(event: GestureResponderEvent): number | null {
+  const [a, b, extra] = event.nativeEvent.touches;
+  if (!a || !b || extra) return null;
+  return Math.hypot(a.pageX - b.pageX, a.pageY - b.pageY);
+}
 
 export function CameraPreview() {
   const [permission, requestPermission, getPermission] = useCameraPermissions();
   const [error, setError] = useState('');
+  const [zoom, setZoom] = useState(0);
+  // Where the current pinch began. A ref, because changing it needs no redraw.
+  const pinchStart = useRef<{ distance: number; zoom: number } | null>(null);
+
+  function handlePinch(event: GestureResponderEvent) {
+    const distance = fingerDistance(event);
+    if (distance === null) {
+      pinchStart.current = null;
+    } else if (pinchStart.current === null) {
+      pinchStart.current = { distance, zoom };
+    } else {
+      setZoom(pinchZoom(pinchStart.current.zoom, distance / pinchStart.current.distance));
+    }
+  }
+
+  function endPinch() {
+    pinchStart.current = null;
+  }
 
   // The user may change the permission in Settings, so check again on return.
   useEffect(() => {
@@ -54,11 +89,22 @@ export function CameraPreview() {
   }
 
   return (
-    <CameraView
+    <View
       style={styles.camera}
-      facing="back"
-      onMountError={(event) => setError(event.message)}
-    />
+      // Claim the touch only for two fingers, so button taps still work.
+      onMoveShouldSetResponder={(event) => event.nativeEvent.touches.length === 2}
+      onResponderMove={handlePinch}
+      onResponderRelease={endPinch}
+      onResponderTerminate={endPinch}
+    >
+      <CameraView
+        style={styles.camera}
+        facing="back"
+        zoom={zoom}
+        onMountError={(event) => setError(event.message)}
+      />
+      <ZoomControls zoom={zoom} onChange={setZoom} />
+    </View>
   );
 }
 
