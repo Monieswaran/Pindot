@@ -7,7 +7,9 @@ import { CameraPreview } from '../components/CameraPreview';
 import { GpsChip, LocationDetails } from '../components/LocationStatus';
 import { PhotoPreview } from '../components/PhotoPreview';
 import { Shutter } from '../components/Shutter';
+import { stampLines } from '../gps';
 import { useLiveGps } from '../hooks/useLiveGps';
+import { deleteTempPhoto, stampPhoto } from '../photoStamp';
 import { colors, fontSize, radius, spacing } from '../theme';
 
 export function CameraScreen() {
@@ -25,16 +27,29 @@ export function CameraScreen() {
       return;
     }
     capturing.current = true;
-    setMessage('');
+    setMessage('Stamping photo…');
+    // Read time and position at the press, not after processing.
+    const capturedAt = new Date();
+    const fix = gps.status === 'ready' ? { ...gps.coords, timestamp: gps.timestamp } : null;
+    let originalUri: string | undefined;
     try {
-      const photo = await camera.current.takePictureAsync();
-      setPhotoUri(photo.uri);
+      originalUri = (await camera.current.takePictureAsync()).uri;
+      // Only the stamped copy reaches the preview, so only it can be saved.
+      setPhotoUri(await stampPhoto(originalUri, stampLines(fix, capturedAt)));
+      setMessage('');
     } catch (cause) {
-      console.warn('Taking the photo failed', cause);
-      setMessage('The photo could not be taken. Please try again.');
+      console.warn('Taking or stamping the photo failed', cause);
+      setMessage('The photo could not be taken and stamped. Please try again.');
     } finally {
+      if (originalUri) deleteTempPhoto(originalUri);
       capturing.current = false;
     }
+  }
+
+  function closePreview(nextMessage: string) {
+    if (photoUri) deleteTempPhoto(photoUri);
+    setPhotoUri(null);
+    setMessage(nextMessage);
   }
 
   return (
@@ -63,11 +78,8 @@ export function CameraScreen() {
       {photoUri && (
         <PhotoPreview
           uri={photoUri}
-          onRetake={() => setPhotoUri(null)}
-          onSaved={() => {
-            setPhotoUri(null);
-            setMessage('Photo saved to your gallery');
-          }}
+          onRetake={() => closePreview('')}
+          onSaved={() => closePreview('Photo saved to your gallery')}
         />
       )}
     </SafeAreaView>
