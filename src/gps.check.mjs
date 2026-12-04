@@ -24,9 +24,22 @@ assert.equal(zoned(210), 'UTC-03:30');
 assert.equal(zoned(0), 'UTC+00:00');
 
 const fix = { latitude: -12.5, longitude: 77.25, accuracy: 8.2, timestamp: at.getTime() - 10_000 };
-assert.deepEqual(stampLines(fix, at).slice(0, 2), ['Lat -12.500000   Long 77.250000', 'Accuracy ±9 m']);
-assert.equal(stampLines({ ...fix, accuracy: null }, at)[1], 'Accuracy unavailable');
+assert.deepEqual(stampLines(fix, at).slice(0, 3), [
+  'Address unavailable',
+  'Lat -12.500000   Long 77.250000',
+  'Accuracy ±9 m',
+]);
+assert.deepEqual(stampLines(fix, at, ['Example Tower', 'Mockville']).slice(0, 3), [
+  'Example Tower',
+  'Mockville',
+  'Lat -12.500000   Long 77.250000',
+]);
+assert.equal(stampLines({ ...fix, accuracy: null }, at)[2], 'Accuracy unavailable');
 // Missing or stale positions must never appear on a photo.
 assert.deepEqual(stampLines(null, at), ['Location unavailable', formatCaptureTime(at)]);
-assert.equal(stampLines({ ...fix, timestamp: at.getTime() - 10_001 }, at)[0], 'Location unavailable');
+// A stale position takes its address with it.
+assert.deepEqual(stampLines({ ...fix, timestamp: at.getTime() - 10_001 }, at, ['Example Tower']), [
+  'Location unavailable',
+  formatCaptureTime(at),
+]);
 console.log('gps checks passed');

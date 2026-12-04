@@ -1,17 +1,20 @@
 import { requestPermissionsAsync, Asset } from 'expo-media-library';
 import { useRef, useState } from 'react';
-import { Image, Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
+import { mapsUrl, type Point } from '../geocoding';
 import { colors, fontSize, radius, spacing } from '../theme';
 
 type PhotoPreviewProps = {
   uri: string;
+  // Where the photo was stamped; null when the stamp has no location.
+  point: Point | null;
   onRetake: () => void;
   onSaved: () => void;
 };
 
-export function PhotoPreview({ uri, onRetake, onSaved }: PhotoPreviewProps) {
+export function PhotoPreview({ uri, point, onRetake, onSaved }: PhotoPreviewProps) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [openSettings, setOpenSettings] = useState(false);
@@ -43,6 +46,16 @@ export function PhotoPreview({ uri, onRetake, onSaved }: PhotoPreviewProps) {
     }
   }
 
+  async function openMap(at: Point) {
+    setError('');
+    try {
+      // An https link: it opens the maps app, or the browser if there is none.
+      await Linking.openURL(mapsUrl(at, Platform.OS));
+    } catch {
+      setError('The map could not be opened.');
+    }
+  }
+
   // The Android back button counts as Retake, but not while a save is running.
   function retake() {
     if (!busy.current) onRetake();
@@ -66,6 +79,13 @@ export function PhotoPreview({ uri, onRetake, onSaved }: PhotoPreviewProps) {
             </Text>
           ) : null}
           {openSettings && <Button label="Open settings" onPress={() => Linking.openSettings()} />}
+          {point && (
+            <Button
+              label={Platform.OS === 'ios' ? 'Open in Apple Maps' : 'Open in Google Maps'}
+              onPress={() => openMap(point)}
+              disabled={saving}
+            />
+          )}
           <View style={styles.actions}>
             <Button label="Retake" onPress={retake} disabled={saving} />
             <Button label={saving ? 'Saving…' : 'Save'} onPress={save} disabled={saving} primary />

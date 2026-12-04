@@ -18,7 +18,7 @@ export type StampFix = {
 };
 
 // A position older than this at the moment of capture is not stamped as current.
-const MAX_FIX_AGE_MS = 10_000;
+export const MAX_FIX_AGE_MS = 10_000;
 
 const two = (value: number) => String(value).padStart(2, '0');
 
@@ -33,13 +33,20 @@ export function formatCaptureTime(date: Date): string {
   );
 }
 
-export function stampLines(fix: StampFix | null, capturedAt: Date): string[] {
+// False when there is no position, or it is too old to call current.
+export function isCurrent(fix: StampFix | null, capturedAt: Date): fix is StampFix {
+  return fix !== null && Math.abs(capturedAt.getTime() - fix.timestamp) <= MAX_FIX_AGE_MS;
+}
+
+// Pass only an address that was looked up for this fix (see addressFor in geocoding.ts).
+export function stampLines(fix: StampFix | null, capturedAt: Date, address: string[] | null = null): string[] {
   const time = formatCaptureTime(capturedAt);
-  if (!fix || Math.abs(capturedAt.getTime() - fix.timestamp) > MAX_FIX_AGE_MS) {
+  if (!isCurrent(fix, capturedAt)) {
     return ['Location unavailable', time];
   }
   const accuracy = fix.accuracy === null ? 'unavailable' : formatAccuracy(fix.accuracy);
   return [
+    ...(address ?? ['Address unavailable']),
     `Lat ${fix.latitude.toFixed(6)}   Long ${fix.longitude.toFixed(6)}`,
     `Accuracy ${accuracy}`,
     time,

@@ -8,7 +8,7 @@ Pindot is a free, open-source GPS camera app. It is Android-first and in early d
 
 Sometimes a photo is more than a memory. It is a record of where you were and what you saw.
 
-Pindot aims to be a simple camera that keeps a moment together with its location, without ads, tracking, or a required account. Today you can take photos stamped with your coordinates, GPS accuracy, and the capture time, then save them to your gallery.
+Pindot aims to be a simple camera that keeps a moment together with its location, without ads, tracking, or a required account. Today you can take photos stamped with your address, coordinates, GPS accuracy, and the capture time, then save them to your gallery.
 
 ## Current Features
 
@@ -19,19 +19,36 @@ Pindot aims to be a simple camera that keeps a moment together with its location
 - Live GPS coordinates
 - GPS accuracy display
 - Location permission and status handling
+- Readable address for your current position, when the lookup succeeds
 - Visible stamp on each captured photo, showing:
+  - Place or street, area, city, state, and country, as far as the lookup provides them
   - Latitude and longitude
   - GPS accuracy
   - Capture date, time, and timezone offset
 - Photo library access requested only when you save
+- A button on the photo preview that opens the position in Apple Maps (iOS) or Google Maps (Android)
 
 If there is no recent position when you take a photo, the stamp says **Location unavailable** instead of showing coordinates. If the phone reports no accuracy, the stamp says so.
+
+## How address lookup works
+
+Pindot uses the geocoder built into your phone, through Expo Location. It needs no API key or Pindot account.
+
+- **iOS:** coordinates are sent to Apple.
+- **Android:** coordinates are sent to the phone's geocoding service, usually Google's. Some phones have none, and then no address is shown.
+- A lookup runs only while the app is open, with accuracy of 100 m or better. It repeats after you move about 30 m, or after a failure, and at most once a minute, following Apple's guidance. While you are walking, photos will often have no address.
+- An address is used only within 50 m of where it was looked up. The last result is kept in memory only.
+- Taking a photo never waits for the lookup. If there is no matching address yet, including when offline, the stamp says **Address unavailable** and still shows coordinates, accuracy, and time.
+
+Addresses are a best guess by the provider and can be wrong or imprecise.
+
+The map button is a link, not a map inside the photo. Nothing is sent to the map provider until you tap it.
 
 ## Planned Features
 
 These are **not available yet**:
 
-- Address and map information on the stamp
+- A map image on the stamp
 - GPS metadata (EXIF) in saved photos
 - Additional camera controls
 
@@ -39,7 +56,8 @@ These are **not available yet**:
 
 Pindot uses your GPS location to draw a visible stamp on your photos:
 
-- The coordinates become part of the image itself.
+- To find the address, your coordinates are sent to Apple or Google (see [How address lookup works](#how-address-lookup-works)). Their privacy terms apply.
+- The address and coordinates become part of the image itself.
 - Anyone you share a stamped photo with can see them. Check the photo before sharing it, especially if it was taken somewhere private.
 - Saved photos may also be copied elsewhere by other apps or services on your phone, such as gallery backup.
 
@@ -92,6 +110,8 @@ Before submitting a change, run lint, the type check and the logic checks:
 npx expo lint
 npx tsc --noEmit
 node src/gps.check.mjs
+node src/geocoding.check.mjs
+node src/stampLayout.check.mjs
 node src/zoom.check.mjs
 ```
 

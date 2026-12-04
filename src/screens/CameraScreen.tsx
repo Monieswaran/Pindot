@@ -7,7 +7,9 @@ import { CameraPreview } from '../components/CameraPreview';
 import { GpsChip, LocationDetails } from '../components/LocationStatus';
 import { PhotoPreview } from '../components/PhotoPreview';
 import { Shutter } from '../components/Shutter';
-import { stampLines } from '../gps';
+import { addressFor, type Point } from '../geocoding';
+import { isCurrent, stampLines } from '../gps';
+import { useAddress } from '../hooks/useAddress';
 import { useLiveGps } from '../hooks/useLiveGps';
 import { deleteTempPhoto, stampPhoto } from '../photoStamp';
 import { colors, fontSize, radius, spacing } from '../theme';
@@ -15,7 +17,9 @@ import { colors, fontSize, radius, spacing } from '../theme';
 export function CameraScreen() {
   const [message, setMessage] = useState('');
   const { gps, requestPermission, retry } = useLiveGps();
-  const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const lookup = useAddress(gps.status === 'ready' && !gps.stale ? gps.coords : null);
+  // The stamped photo and the position printed on it, if it had a current one.
+  const [photo, setPhoto] = useState<{ uri: string; point: Point | null } | null>(null);
   const camera = useRef<CameraView>(null);
   const cameraReady = useRef(false);
   const capturing = useRef(false);
@@ -31,11 +35,14 @@ export function CameraScreen() {
     // Read time and position at the press, not after processing.
     const capturedAt = new Date();
     const fix = gps.status === 'ready' ? { ...gps.coords, timestamp: gps.timestamp } : null;
+    // Never wait for the network: use only an address already found for this position.
+    const lines = stampLines(fix, capturedAt, fix && addressFor(lookup, fix));
+    const point = isCurrent(fix, capturedAt) ? fix : null;
     let originalUri: string | undefined;
     try {
       originalUri = (await camera.current.takePictureAsync()).uri;
       // Only the stamped copy reaches the preview, so only it can be saved.
-      setPhotoUri(await stampPhoto(originalUri, stampLines(fix, capturedAt)));
+      setPhoto({ uri: await stampPhoto(originalUri, lines), point });
       setMessage('');
     } catch (cause) {
       console.warn('Taking or stamping the photo failed', cause);
@@ -47,8 +54,8 @@ export function CameraScreen() {
   }
 
   function closePreview(nextMessage: string) {
-    if (photoUri) deleteTempPhoto(photoUri);
-    setPhotoUri(null);
+    if (photo) deleteTempPhoto(photo.uri);
+    setPhoto(null);
     setMessage(nextMessage);
   }
 
@@ -65,7 +72,12 @@ export function CameraScreen() {
         />
       </View>
 
-      <LocationDetails gps={gps} onRequestPermission={requestPermission} onRetry={retry} />
+      <LocationDetails
+        gps={gps}
+        lookup={lookup}
+        onRequestPermission={requestPermission}
+        onRetry={retry}
+      />
 
       <View style={styles.bottomBar}>
         <Text style={styles.secondary} accessibilityLiveRegion="polite">
@@ -75,9 +87,10 @@ export function CameraScreen() {
       </View>
 
       {/* An overlay, so the camera stays mounted and keeps its zoom. */}
-      {photoUri && (
+      {photo && (
         <PhotoPreview
-          uri={photoUri}
+          uri={photo.uri}
+          point={photo.point}
           onRetake={() => closePreview('')}
           onSaved={() => closePreview('Photo saved to your gallery')}
         />
