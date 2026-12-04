@@ -3,10 +3,13 @@ import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-nati
 import { addressFor, addressStatus, type Lookup, MAX_ACCURACY_M } from '../geocoding';
 import { accuracyTone, formatAccuracy } from '../gps';
 import type { LiveGps } from '../hooks/useLiveGps';
+import { mapKey } from '../mapKey';
 import { colors, fontSize, spacing } from '../theme';
 import { Chip } from './Chip';
 
 const geocoder = Platform.OS === 'ios' ? 'Apple' : 'your phone’s geocoding service (usually Google)';
+// Said only when a map key is set up, because otherwise nothing is sent for maps.
+const mapNote = mapKey ? ' When you take a photo, they are also sent to Geoapify for its map.' : '';
 
 export function GpsChip({ gps }: { gps: LiveGps }) {
   switch (gps.status) {
@@ -59,7 +62,7 @@ export function LocationDetails({ gps, lookup, onRequestPermission, onRetry }: L
           Accuracy {formatAccuracy(accuracy)}
         </Text>
         <Text style={styles.note} maxFontSizeMultiplier={1.3}>
-          Addresses: coordinates are sent to {geocoder}.
+          Addresses: coordinates are sent to {geocoder}.{mapKey ? ' Photo maps: to Geoapify.' : ''}
         </Text>
       </View>
     );
@@ -68,7 +71,7 @@ export function LocationDetails({ gps, lookup, onRequestPermission, onRetry }: L
   if (gps.status === 'noPermission') {
     return (
       <Action
-        message={`Pindot stamps your location on photos. Your coordinates are sent to ${geocoder} to find the address. Anyone you share a photo with can see its location.`}
+        message={`Pindot stamps your location on photos. Your coordinates are sent to ${geocoder} to find the address.${mapNote} Anyone you share a photo with can see its location.`}
         label={gps.canAskAgain ? 'Allow location' : 'Open settings'}
         onPress={gps.canAskAgain ? onRequestPermission : () => Linking.openSettings()}
       />

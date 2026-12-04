@@ -34,6 +34,29 @@ for (const [width, height] of [[3024, 4032], [4032, 3024], [720, 1280], [1080, 1
     }
   }
 }
+// With a map: it fits the photo, and no text or credit overlaps it or spills out.
+const credit = 'Powered by Geoapify · © OpenStreetMap contributors · © OpenMapTiles';
+for (const [width, height] of [[3024, 4032], [4032, 3024], [720, 1280], [1080, 1080]]) {
+  for (const lines of [withAddress, without]) {
+    const { panel, map, texts } = layoutStamp(lines, width, height, measure, credit);
+    assert.equal(map.width, map.height);
+    assert.ok(map.width >= Math.min(width, height) * 0.2);
+    assert.ok(map.x >= panel.x && map.y >= panel.y);
+    assert.ok(map.x + map.width <= panel.x + panel.width && map.y + map.height <= panel.y + panel.height);
+    assert.ok(panel.x + panel.width <= width && panel.y >= 0 && panel.height < height * 0.45);
+    for (const text of texts) {
+      assert.ok(text.x + measure(text.text, text.size) <= panel.x + panel.width + 0.01);
+      assert.ok(text.y <= panel.y + panel.height);
+      const top = text.y - text.size;
+      assert.ok(text.x >= map.x + map.width || top >= map.y + map.height || text.y <= map.y);
+    }
+    // The whole credit is printed.
+    const all = texts.map((text) => text.text).join(' ');
+    assert.ok(all.includes('Geoapify') && all.includes('OpenStreetMap') && all.includes('OpenMapTiles'));
+  }
+}
+assert.equal(layoutStamp(without, 1080, 1920, measure).map, null);
+
 const drawn = (lines) => layoutStamp(lines, 3024, 4032, measure).texts.map((text) => text.text);
 assert.equal(drawn(withAddress)[0], address[0]);
 assert.equal(drawn(without)[0], 'Address unavailable');
