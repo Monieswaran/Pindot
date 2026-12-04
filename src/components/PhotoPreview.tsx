@@ -1,17 +1,23 @@
 import { requestPermissionsAsync, Asset } from 'expo-media-library';
 import { useRef, useState } from 'react';
-import { Image, Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
+import { mapsUrl, type Point } from '../geocoding';
+import { type MapFailure, mapFailureMessage } from '../map';
 import { colors, fontSize, radius, spacing } from '../theme';
 
 type PhotoPreviewProps = {
   uri: string;
+  // Where the photo was stamped; null when the stamp has no location.
+  point: Point | null;
+  // Why the photo has no map, or null when it has one.
+  mapFailure: MapFailure | null;
   onRetake: () => void;
   onSaved: () => void;
 };
 
-export function PhotoPreview({ uri, onRetake, onSaved }: PhotoPreviewProps) {
+export function PhotoPreview({ uri, point, mapFailure, onRetake, onSaved }: PhotoPreviewProps) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [openSettings, setOpenSettings] = useState(false);
@@ -43,6 +49,16 @@ export function PhotoPreview({ uri, onRetake, onSaved }: PhotoPreviewProps) {
     }
   }
 
+  async function openMap(at: Point) {
+    setError('');
+    try {
+      // An https link: it opens the maps app, or the browser if there is none.
+      await Linking.openURL(mapsUrl(at, Platform.OS));
+    } catch {
+      setError('The map could not be opened.');
+    }
+  }
+
   // The Android back button counts as Retake, but not while a save is running.
   function retake() {
     if (!busy.current) onRetake();
@@ -58,17 +74,29 @@ export function PhotoPreview({ uri, onRetake, onSaved }: PhotoPreviewProps) {
             resizeMode="contain"
             style={styles.photo}
             accessible
-            accessibilityLabel="Captured photo with location stamp"
+            accessibilityLabel={`Captured photo with location stamp${mapFailure ? '' : ' and map'}`}
           />
+          {mapFailure && (
+            <Text style={styles.notice} accessibilityLiveRegion="polite">
+              No map on this photo: {mapFailureMessage[mapFailure]}.
+            </Text>
+          )}
           {error ? (
             <Text style={styles.error} accessibilityLiveRegion="polite">
               {error}
             </Text>
           ) : null}
           {openSettings && <Button label="Open settings" onPress={() => Linking.openSettings()} />}
+          {point && (
+            <Button
+              label={Platform.OS === 'ios' ? 'Open in Apple Maps' : 'Open in Google Maps'}
+              onPress={() => openMap(point)}
+              disabled={saving}
+            />
+          )}
           <View style={styles.actions}>
             <Button label="Retake" onPress={retake} disabled={saving} />
-            <Button label={saving ? 'Saving…' : 'Save'} onPress={save} disabled={saving} primary />
+            <Button label={saving ? 'Saving…' : mapFailure ? 'Save without map' : 'Save'} onPress={save} disabled={saving} primary />
           </View>
         </SafeAreaView>
       </SafeAreaProvider>
@@ -106,6 +134,7 @@ function Button({ label, onPress, disabled = false, primary = false }: ButtonPro
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background, padding: spacing.lg, gap: spacing.lg },
   photo: { flex: 1, alignSelf: 'stretch' },
+  notice: { color: colors.warning, fontSize: fontSize.body, textAlign: 'center' },
   error: { color: colors.error, fontSize: fontSize.body, textAlign: 'center' },
   actions: { flexDirection: 'row', gap: spacing.md },
   button: {

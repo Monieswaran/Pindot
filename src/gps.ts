@@ -18,28 +18,37 @@ export type StampFix = {
 };
 
 // A position older than this at the moment of capture is not stamped as current.
-const MAX_FIX_AGE_MS = 10_000;
+export const MAX_FIX_AGE_MS = 10_000;
 
 const two = (value: number) => String(value).padStart(2, '0');
 
-// Local date and time with the offset from UTC, e.g. "2026-12-04  14:05:09  UTC+05:30".
+const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+// Local date and time with the offset from GMT, e.g. "04 Dec 2026 · 14:05:09 GMT+05:30".
 export function formatCaptureTime(date: Date): string {
   const offset = -date.getTimezoneOffset();
   const minutes = Math.abs(offset);
   return (
-    `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}  ` +
-    `${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())}  ` +
-    `UTC${offset < 0 ? '-' : '+'}${two(Math.floor(minutes / 60))}:${two(minutes % 60)}`
+    `${two(date.getDate())} ${months[date.getMonth()]} ${date.getFullYear()} · ` +
+    `${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())} ` +
+    `GMT${offset < 0 ? '-' : '+'}${two(Math.floor(minutes / 60))}:${two(minutes % 60)}`
   );
 }
 
-export function stampLines(fix: StampFix | null, capturedAt: Date): string[] {
+// False when there is no position, or it is too old to call current.
+export function isCurrent(fix: StampFix | null, capturedAt: Date): fix is StampFix {
+  return fix !== null && Math.abs(capturedAt.getTime() - fix.timestamp) <= MAX_FIX_AGE_MS;
+}
+
+// Pass only an address that was looked up for this fix (see addressFor in geocoding.ts).
+export function stampLines(fix: StampFix | null, capturedAt: Date, address: string[] | null = null): string[] {
   const time = formatCaptureTime(capturedAt);
-  if (!fix || Math.abs(capturedAt.getTime() - fix.timestamp) > MAX_FIX_AGE_MS) {
+  if (!isCurrent(fix, capturedAt)) {
     return ['Location unavailable', time];
   }
   const accuracy = fix.accuracy === null ? 'unavailable' : formatAccuracy(fix.accuracy);
   return [
+    ...(address ?? ['Address unavailable']),
     `Lat ${fix.latitude.toFixed(6)}   Long ${fix.longitude.toFixed(6)}`,
     `Accuracy ${accuracy}`,
     time,

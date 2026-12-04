@@ -1,14 +1,21 @@
-import { ImageFormat, matchFont, Skia } from '@shopify/react-native-skia';
+import { ImageFormat, matchFont, Skia, type SkFont } from '@shopify/react-native-skia';
 import { File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 
+import { MAP_ATTRIBUTION } from './map';
+import { layoutStamp } from './stampLayout';
 import { colors } from './theme';
 
 const fontFamily = Platform.OS === 'ios' ? 'Helvetica' : 'sans-serif';
 
 // Draws the lines in a panel at the bottom left and returns the URI of a new JPEG.
 // The first line is the headline. Throws rather than returning an unstamped photo.
-export async function stampPhoto(uri: string, lines: string[]): Promise<string> {
+// hasMap is false if there were no map bytes or they could not be decoded.
+export async function stampPhoto(
+  uri: string,
+  lines: string[],
+  mapBytes: Uint8Array | null,
+): Promise<{ uri: string; hasMap: boolean }> {
   const data = await Skia.Data.fromURI(uri);
   const photo = Skia.Image.MakeImageFromEncoded(data);
   if (!photo) throw new Error('The photo could not be decoded');
@@ -21,39 +28,58 @@ export async function stampPhoto(uri: string, lines: string[]): Promise<string> 
   const canvas = surface.getCanvas();
   canvas.drawImage(photo, 0, 0);
 
-  // Sized from the short side, so portrait and landscape stamps look the same.
-  const unit = Math.min(width, height) / 1080;
-  const rows = lines.map((text, index) => {
-    const size = (index === 0 ? 32 : 28) * unit;
-    const font = matchFont({ fontFamily, fontSize: size, fontWeight: index === 0 ? 'bold' : 'normal' });
-    return { text, font, height: size * 1.45, width: font.measureText(text).width };
-  });
-
-  const margin = 28 * unit;
-  const padding = 22 * unit;
-  const bar = 8 * unit;
-  const panelWidth = bar + padding * 2 + Math.max(...rows.map((row) => row.width));
-  const panelHeight = padding * 2 + rows.reduce((sum, row) => sum + row.height, 0);
-  const top = height - margin - panelHeight;
+  // Cached, because wrapping measures the same few fonts many times.
+  const fonts = new Map<string, SkFont>();
+  const font = (size: number, bold: boolean) => {
+    const key = `${size}:${bold}`;
+    const cached = fonts.get(key);
+    if (cached) return cached;
+    const made = matchFont({ fontFamily, fontSize: size, fontWeight: bold ? 'bold' : 'normal' });
+    fonts.set(key, made);
+    return made;
+  };
+  const mapData = mapBytes && Skia.Data.fromBytes(mapBytes);
+  const mapImage = mapData && Skia.Image.MakeImageFromEncoded(mapData);
+  const { panel, bar, map, texts } = layoutStamp(
+    lines,
+    width,
+    height,
+    (text, size, bold) => font(size, bold).measureText(text).width,
+    mapImage ? MAP_ATTRIBUTION : null,
+  );
 
   const paint = Skia.Paint();
   paint.setAntiAlias(true);
   paint.setColor(Skia.Color('rgba(0,0,0,0.65)'));
-  canvas.drawRect(Skia.XYWHRect(margin, top, panelWidth, panelHeight), paint);
+  canvas.drawRect(Skia.XYWHRect(panel.x, panel.y, panel.width, panel.height), paint);
   paint.setColor(Skia.Color(colors.accent));
-  canvas.drawRect(Skia.XYWHRect(margin, top, bar, panelHeight), paint);
+  canvas.drawRect(Skia.XYWHRect(bar.x, bar.y, bar.width, bar.height), paint);
+
+  if (map && mapImage) {
+    const source = Skia.XYWHRect(0, 0, mapImage.width(), mapImage.height());
+    const target = Skia.XYWHRect(map.x, map.y, map.width, map.height);
+    // Cubic sampling keeps street labels crisp when the map is resized (Mitchell filter).
+    canvas.drawImageRectCubic(mapImage, source, target, 1 / 3, 1 / 3, paint);
+    // The map is centred on the position, so the marker goes in the middle.
+    const x = map.x + map.width / 2;
+    const y = map.y + map.height / 2;
+    // Dark and white rings keep the orange marker visible on the map's orange roads.
+    for (const [color, radius] of [[colors.background, 0.068], [colors.text, 0.058], [colors.accent, 0.04]] as const) {
+      paint.setColor(Skia.Color(color));
+      canvas.drawCircle(x, y, map.width * radius, paint);
+    }
+  }
 
   paint.setColor(Skia.Color(colors.text));
-  let y = top + padding;
-  for (const row of rows) {
-    y += row.height;
-    // y is the bottom of the row; lift the baseline to leave room for descenders.
-    canvas.drawText(row.text, margin + bar + padding, y - row.height * 0.28, paint, row.font);
+  for (const row of texts) {
+    canvas.drawText(row.text, row.x, row.y, paint, font(row.size, row.bold));
   }
 
   surface.flush();
   const stamped = surface.makeImageSnapshot();
   const bytes = stamped.encodeToBytes(ImageFormat.JPEG, 92);
+  mapImage?.dispose();
+  mapData?.dispose();
   // Free the full-size pixel buffers now instead of waiting for garbage collection.
   stamped.dispose();
   surface.dispose();
@@ -62,7 +88,7 @@ export async function stampPhoto(uri: string, lines: string[]): Promise<string> 
 
   const file = new File(Paths.cache, `pindot-${Date.now()}.jpg`);
   await file.write(bytes);
-  return file.uri;
+  return { uri: file.uri, hasMap: mapImage !== null };
 }
 
 // Temporary files only: failing to delete one must not interrupt the user.
