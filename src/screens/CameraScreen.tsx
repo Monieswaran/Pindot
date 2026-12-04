@@ -3,25 +3,24 @@ import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CameraPreview } from '../components/CameraPreview';
-import { Chip } from '../components/Chip';
+import { GpsChip, LocationDetails } from '../components/LocationStatus';
 import { Shutter } from '../components/Shutter';
+import { useLiveGps } from '../hooks/useLiveGps';
 import { colors, fontSize, radius, spacing } from '../theme';
 
 export function CameraScreen() {
   const [message, setMessage] = useState('');
+  const { gps, requestPermission, retry } = useLiveGps();
 
   return (
     <SafeAreaView style={styles.screen}>
-      <Chip label="GPS not started" tone="warning" />
+      <GpsChip gps={gps} />
 
       <View style={styles.preview}>
         <CameraPreview />
       </View>
 
-      <View>
-        <Text style={styles.secondary}>Lat —   Long —</Text>
-        <Text style={styles.secondary}>Accuracy —</Text>
-      </View>
+      <LocationDetails gps={gps} onRequestPermission={requestPermission} onRetry={retry} />
 
       <View style={styles.bottomBar}>
         <Text style={styles.secondary} accessibilityLiveRegion="polite">
