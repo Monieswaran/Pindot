@@ -40,7 +40,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Pindot stamps your location on photos. Location never leaves your phone."
+          "locationWhenInUsePermission": "Pindot uses your location to stamp GPS coordinates onto photos. Anyone you share a stamped photo with can see those coordinates."
         }
       ],
       [
