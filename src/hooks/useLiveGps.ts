@@ -35,8 +35,6 @@ export function useLiveGps() {
     const fail = () => {
       if (!stopped) setFix({ status: 'unavailable' });
     };
-    // Never show an old position as current after a restart.
-    setFix({ status: 'acquiring' });
 
     async function start() {
       if (!(await Location.hasServicesEnabledAsync())) return fail();
@@ -58,6 +56,8 @@ export function useLiveGps() {
     return () => {
       stopped = true;
       subscription?.remove();
+      // Never show an old position as current after a restart.
+      setFix({ status: 'acquiring' });
     };
   }, [granted, appActive, attempt]);
 

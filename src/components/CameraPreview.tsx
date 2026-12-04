@@ -1,5 +1,5 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { useEffect, useRef, useState } from 'react';
+import { type RefObject, useEffect, useRef, useState } from 'react';
 import {
   AppState,
   type GestureResponderEvent,
@@ -21,7 +21,12 @@ function fingerDistance(event: GestureResponderEvent): number | null {
   return Math.hypot(a.pageX - b.pageX, a.pageY - b.pageY);
 }
 
-export function CameraPreview() {
+type CameraPreviewProps = {
+  cameraRef: RefObject<CameraView | null>;
+  onReadyChange: (ready: boolean) => void;
+};
+
+export function CameraPreview({ cameraRef, onReadyChange }: CameraPreviewProps) {
   const [permission, requestPermission, getPermission] = useCameraPermissions();
   const [error, setError] = useState('');
   const [zoom, setZoom] = useState(0);
@@ -98,10 +103,15 @@ export function CameraPreview() {
       onResponderTerminate={endPinch}
     >
       <CameraView
+        ref={cameraRef}
         style={styles.camera}
         facing="back"
         zoom={zoom}
-        onMountError={(event) => setError(event.message)}
+        onCameraReady={() => onReadyChange(true)}
+        onMountError={(event) => {
+          onReadyChange(false);
+          setError(event.message);
+        }}
       />
       <ZoomControls zoom={zoom} onChange={setZoom} />
     </View>
