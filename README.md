@@ -8,21 +8,23 @@ Pindot is a free, open-source GPS camera app. It is Android-first and in early d
 
 Sometimes a photo is more than a memory. It is a record of where you were and what you saw.
 
-Pindot aims to be a simple camera that keeps a moment together with its location, without ads, tracking, or a required account. It cannot save photos yet. Today it shows a live camera preview alongside your current position.
+Pindot aims to be a simple camera that keeps a moment together with its location, without ads, tracking, or a required account. Today you can take photos and save them to your gallery, with your current position shown on screen. Photos are not stamped with location yet.
 
 ## Current Features
 
 - Live camera preview (rear camera)
 - Zoom buttons and pinch-to-zoom
+- Photo capture with a preview, then retake or save to your gallery
 - Live GPS coordinates
 - GPS accuracy display
 - Location permission and status handling
+- Photo library access requested only when you save
 
 ## Planned Features
 
 These are **not available yet**:
 
-- Capturing and saving stamped photos
+- Stamping location details onto photos
 - Address and map information
 - Additional camera controls
 
@@ -39,6 +41,7 @@ These are **not available yet**:
 - [TypeScript](https://www.typescriptlang.org/)
 - [Expo Camera](https://docs.expo.dev/versions/latest/sdk/camera/)
 - [Expo Location](https://docs.expo.dev/versions/latest/sdk/location/)
+- [Expo MediaLibrary](https://docs.expo.dev/versions/latest/sdk/media-library/)
 
 ## Getting Started
 
@@ -65,15 +68,16 @@ Run the build command again after changing native dependencies or `app.json`.
 
 ## Development
 
-Before submitting a change, run the type check and the logic checks:
+Before submitting a change, run lint, the type check and the logic checks:
 
 ```bash
+npx expo lint
 npx tsc --noEmit
 node src/gps.check.mjs
 node src/zoom.check.mjs
 ```
 
-Test camera, zoom, and location behaviour on a real phone where possible.
+Test camera, zoom, location, and saving behaviour on a real phone where possible.
 
 ## License
 
