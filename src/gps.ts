@@ -9,3 +9,39 @@ export function accuracyTone(accuracy: number | null): 'good' | 'warning' | 'err
   if (accuracy <= 20) return 'good';
   return accuracy <= 50 ? 'warning' : 'error';
 }
+
+export type StampFix = {
+  latitude: number;
+  longitude: number;
+  accuracy: number | null;
+  timestamp: number;
+};
+
+// A position older than this at the moment of capture is not stamped as current.
+const MAX_FIX_AGE_MS = 10_000;
+
+const two = (value: number) => String(value).padStart(2, '0');
+
+// Local date and time with the offset from UTC, e.g. "2026-12-04  14:05:09  UTC+05:30".
+export function formatCaptureTime(date: Date): string {
+  const offset = -date.getTimezoneOffset();
+  const minutes = Math.abs(offset);
+  return (
+    `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}  ` +
+    `${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())}  ` +
+    `UTC${offset < 0 ? '-' : '+'}${two(Math.floor(minutes / 60))}:${two(minutes % 60)}`
+  );
+}
+
+export function stampLines(fix: StampFix | null, capturedAt: Date): string[] {
+  const time = formatCaptureTime(capturedAt);
+  if (!fix || Math.abs(capturedAt.getTime() - fix.timestamp) > MAX_FIX_AGE_MS) {
+    return ['Location unavailable', time];
+  }
+  const accuracy = fix.accuracy === null ? 'unavailable' : formatAccuracy(fix.accuracy);
+  return [
+    `Lat ${fix.latitude.toFixed(6)}   Long ${fix.longitude.toFixed(6)}`,
+    `Accuracy ${accuracy}`,
+    time,
+  ];
+}

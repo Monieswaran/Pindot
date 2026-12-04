@@ -4,7 +4,7 @@ import { AppState } from 'react-native';
 
 type Fix =
   | { status: 'acquiring' }
-  | { status: 'ready'; coords: Location.LocationObjectCoords }
+  | { status: 'ready'; coords: Location.LocationObjectCoords; timestamp: number }
   | { status: 'unavailable' };
 
 export type LiveGps = Fix | { status: 'checking' } | { status: 'noPermission'; denied: boolean; canAskAgain: boolean };
@@ -40,10 +40,10 @@ export function useLiveGps() {
       if (!(await Location.hasServicesEnabledAsync())) return fail();
       const next = await Location.watchPositionAsync(
         // distanceInterval 0: accuracy improvements arrive even when standing still.
-        // shortcut: a lost signal keeps the last fix on screen; add an age limit before stamping.
+        // shortcut: a lost signal keeps the last fix on screen (stamps check its age); age it out if that misleads.
         { accuracy: Location.Accuracy.High, timeInterval: 2000, distanceInterval: 0 },
         (position) => {
-          if (!stopped) setFix({ status: 'ready', coords: position.coords });
+          if (!stopped) setFix({ status: 'ready', coords: position.coords, timestamp: position.timestamp });
         },
         fail,
       );

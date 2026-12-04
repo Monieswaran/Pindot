@@ -58,7 +58,7 @@ export function PhotoPreview({ uri, onRetake, onSaved }: PhotoPreviewProps) {
             resizeMode="contain"
             style={styles.photo}
             accessible
-            accessibilityLabel="Captured photo"
+            accessibilityLabel="Captured photo with location stamp"
           />
           {error ? (
             <Text style={styles.error} accessibilityLiveRegion="polite">
