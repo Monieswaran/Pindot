@@ -1,5 +1,5 @@
 import type { CameraView } from 'expo-camera';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -14,7 +14,7 @@ import { useAddress } from '../hooks/useAddress';
 import { useLiveGps } from '../hooks/useLiveGps';
 import { loadMap } from '../map';
 import { mapKey } from '../mapKey';
-import { deleteTempPhoto, stampPhoto } from '../photoStamp';
+import { deleteLeftoverPhotos, deleteTempPhoto, stampPhoto } from '../photoStamp';
 import { colors, fontSize, radius, spacing } from '../theme';
 
 export function CameraScreen() {
@@ -25,6 +25,9 @@ export function CameraScreen() {
   const camera = useRef<CameraView>(null);
   const cameraReady = useRef(false);
   const capturing = useRef(false);
+
+  // Runs before the shutter can be used, so no photo in use is touched.
+  useEffect(deleteLeftoverPhotos, []);
 
   async function takePhoto() {
     if (capturing.current) return;

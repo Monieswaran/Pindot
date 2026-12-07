@@ -17,6 +17,9 @@ export type StampedPhoto = {
   mapFailure: MapFailure | null;
 };
 
+// Stamped copies are written to the cache as pindot-<milliseconds>.jpg (see photoStamp.ts).
+export const isStampedTempName = (name: string) => /^pindot-\d+\.jpg$/.test(name);
+
 // `lines` and `point` must come from the same position, read when the shutter was pressed.
 export async function captureStamped(point: Point | null, lines: string[], steps: Steps): Promise<StampedPhoto> {
   // Requested while the camera works. It never rejects.

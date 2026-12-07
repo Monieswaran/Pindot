@@ -1,7 +1,8 @@
 import { ImageFormat, matchFont, Skia, type SkFont } from '@shopify/react-native-skia';
-import { File, Paths } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 
+import { isStampedTempName } from './capture';
 import { MAP_ATTRIBUTION } from './map';
 import { layoutStamp } from './stampLayout';
 import { colors } from './theme';
@@ -97,5 +98,20 @@ export function deleteTempPhoto(uri: string) {
     new File(uri).delete();
   } catch (cause) {
     console.warn('Could not delete a temporary photo', cause);
+  }
+}
+
+// Removes photos left in the cache when the app was closed mid-capture: unstamped originals
+// (expo-camera writes them to cache/Camera) and stamped copies. Call before any capture starts.
+export function deleteLeftoverPhotos() {
+  try {
+    const camera = new Directory(Paths.cache, 'Camera');
+    const originals = camera.exists ? camera.list() : [];
+    const stamped = new Directory(Paths.cache).list().filter((item) => isStampedTempName(item.name));
+    for (const item of [...originals, ...stamped]) {
+      if (item instanceof File) item.delete();
+    }
+  } catch (cause) {
+    console.warn('Could not delete leftover temporary photos', cause);
   }
 }
