@@ -42,9 +42,23 @@ export function mapUrl({ latitude, longitude }: Point, key: string): string {
   );
 }
 
+// The 800 px map is well under 1 MB. Anything far larger is not the map that was asked for,
+// and decoding it could exhaust the phone's memory.
+export const MAX_MAP_BYTES = 4 * 1024 * 1024;
+export const MAX_MAP_SIDE = 2048;
+
+const isPng = (bytes: Uint8Array) => bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
+
+// PNG keeps its pixel size in the first chunk, so a tiny file that would decode to a huge
+// image is caught before decoding. shortcut: JPEG sizes are not read; the map is requested as PNG.
+const fitsDecoder = (bytes: Uint8Array) => {
+  if (!isPng(bytes) || bytes.length < 24) return true;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  return view.getUint32(16) <= MAX_MAP_SIDE && view.getUint32(20) <= MAX_MAP_SIDE;
+};
+
 const isImage = (bytes: Uint8Array) =>
-  (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) || // PNG
-  (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff); // JPEG
+  isPng(bytes) || (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff); // JPEG
 
 // Never throws and never logs: the address of the request holds the key and the position.
 export async function loadMap(
@@ -64,7 +78,10 @@ export async function loadMap(
     if (response.status === 401 || response.status === 403) return { failure: 'rejected' };
     if (response.status === 429) return { failure: 'quota' };
     if (!response.ok) return { failure: 'service' };
+    // shortcut: a body without Content-Length is still read in full before its size is checked.
+    if (Number(response.headers?.get('content-length')) > MAX_MAP_BYTES) return { failure: 'invalid' };
     const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.length > MAX_MAP_BYTES || !fitsDecoder(bytes)) return { failure: 'invalid' };
     return isImage(bytes) ? { bytes } : { failure: 'invalid' };
   } catch {
     if (controller.signal.aborted) return { failure: 'timeout' };

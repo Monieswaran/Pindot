@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 
 import { captureStamped } from './capture.ts';
-import { loadMap, MAP_ATTRIBUTION, mapFailureMessage, mapUrl } from './map.ts';
+import { loadMap, MAP_ATTRIBUTION, MAX_MAP_BYTES, MAX_MAP_SIDE, mapFailureMessage, mapUrl } from './map.ts';
 
 const point = { latitude: -1.5, longitude: 2.25 };
 const url = new URL(mapUrl(point, 'test key&x'));
@@ -46,6 +46,39 @@ for (const [request, failure] of [
 ]) {
   assert.deepEqual(await loadMap(point, 'k', { request }), { failure });
   assert.ok(mapFailureMessage[failure]);
+}
+// Oversized maps are refused before decoding, and the photo is still saved without one.
+{
+  let read = false;
+  const huge = async () => ({
+    ok: true,
+    status: 200,
+    headers: new Headers({ 'content-length': String(MAX_MAP_BYTES + 1) }),
+    arrayBuffer: async () => {
+      read = true;
+      return png.buffer;
+    },
+  });
+  assert.deepEqual(await loadMap(point, 'k', { request: huge }), { failure: 'invalid' });
+  assert.ok(!read, 'an announced oversized body is not read');
+  const big = new Uint8Array(MAX_MAP_BYTES + 1);
+  big.set(png);
+  assert.deepEqual(await loadMap(point, 'k', { request: respond(200, big) }), { failure: 'invalid' });
+  const header = (width, height) => {
+    const bytes = new Uint8Array(33);
+    bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const view = new DataView(bytes.buffer);
+    view.setUint32(16, width);
+    view.setUint32(20, height);
+    return bytes;
+  };
+  assert.deepEqual(await loadMap(point, 'k', { request: respond(200, header(800, 800)) }), { bytes: header(800, 800) });
+  assert.deepEqual(await loadMap(point, 'k', { request: respond(200, header(MAX_MAP_SIDE, MAX_MAP_SIDE)) }), {
+    bytes: header(MAX_MAP_SIDE, MAX_MAP_SIDE),
+  });
+  for (const [width, height] of [[MAX_MAP_SIDE + 1, 800], [800, 100_000]]) {
+    assert.deepEqual(await loadMap(point, 'k', { request: respond(200, header(width, height)) }), { failure: 'invalid' });
+  }
 }
 const hang = (address, { signal }) =>
   new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(new Error('aborted'))));
