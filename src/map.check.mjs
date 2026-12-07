@@ -2,7 +2,7 @@
 // Invented coordinates and a fake network. No map provider is contacted.
 import assert from 'node:assert/strict';
 
-import { captureStamped, isStampedTempName } from './capture.ts';
+import { captureStamped } from './capture.ts';
 import { loadMap, MAP_ATTRIBUTION, mapFailureMessage, mapUrl } from './map.ts';
 
 const point = { latitude: -1.5, longitude: 2.25 };
@@ -97,10 +97,5 @@ function steps(overrides = {}) {
   const s = steps({ stamp: async () => Promise.reject(new Error('no memory')) });
   await assert.rejects(captureStamped(point, [], s), /no memory/);
   assert.deepEqual(s.log.removed, ['original.jpg']);
-}
-// Only the app's own stamped copies are swept from the cache, never other files.
-assert.ok(isStampedTempName(`pindot-${Date.now()}.jpg`));
-for (const name of ['pindot-.jpg', 'pindot-12.jpg.bak', 'xpindot-12.jpg', 'pindot-12.png', 'pindot-12a.jpg', 'Camera']) {
-  assert.ok(!isStampedTempName(name), name);
 }
 console.log('map checks passed');

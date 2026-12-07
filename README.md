@@ -138,6 +138,7 @@ node src/gps.check.mjs
 node src/geocoding.check.mjs
 node src/stampLayout.check.mjs
 node src/map.check.mjs
+node src/capture.check.mjs
 node src/zoom.check.mjs
 ```
 
