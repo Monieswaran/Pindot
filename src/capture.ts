@@ -19,11 +19,10 @@ export type StampedPhoto = {
 
 // `lines` and `point` must come from the same position, read when the shutter was pressed.
 export async function captureStamped(point: Point | null, lines: string[], steps: Steps): Promise<StampedPhoto> {
-  // Requested while the camera works. It never rejects.
-  const mapRequest = steps.loadMap(point);
   const original = await steps.takePicture();
   try {
-    const map = await mapRequest;
+    // Requested only once there is a photo, so a failed capture sends no position. It never rejects.
+    const map = await steps.loadMap(point);
     const { uri, hasMap } = await steps.stamp(original, lines, 'bytes' in map ? map.bytes : null);
     const mapFailure = hasMap ? null : 'failure' in map ? map.failure : 'invalid';
     return { uri, point, mapFailure };

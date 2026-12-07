@@ -98,4 +98,10 @@ function steps(overrides = {}) {
   await assert.rejects(captureStamped(point, [], s), /no memory/);
   assert.deepEqual(s.log.removed, ['original.jpg']);
 }
+{
+  // A failed capture sends no position to the map service.
+  const s = steps({ takePicture: async () => Promise.reject(new Error('camera unmounted')) });
+  await assert.rejects(captureStamped(point, [], s), /camera unmounted/);
+  assert.deepEqual(s.log.mapFor, []);
+}
 console.log('map checks passed');
