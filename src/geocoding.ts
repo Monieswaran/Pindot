@@ -31,7 +31,13 @@ export function distanceMeters(a: Point, b: Point): number {
   return 2 * 6_371_000 * Math.asin(Math.sqrt(h));
 }
 
-const clean = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+// Place names come from a third party and are printed on a photo others trust. Invisible
+// format characters (bidi overrides, zero-width spaces) could make them display as other
+// text, and line breaks could fake extra stamp lines. ZWNJ and ZWJ stay: some scripts need them.
+const invisible = /(?![‌‍])\p{Cf}/gu;
+const breaks = /[\p{Cc}\p{Zl}\p{Zp}\s]+/gu;
+const clean = (value: unknown) =>
+  typeof value === 'string' ? value.replace(invisible, '').replace(breaks, ' ').trim() : '';
 
 // Joins the parts that exist, dropping any already printed.
 function join(parts: string[], seen: Set<string>): string {

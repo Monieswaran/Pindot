@@ -54,6 +54,20 @@ assert.deepEqual(formatAddress({ subregion: 'Test District', country: 'Nowhere' 
 for (const raw of [undefined, null, {}, { city: null, country: '  ' }, { city: 42 }]) {
   assert.equal(formatAddress(raw), null);
 }
+// Third-party text cannot hide or reorder characters, or start a new line on the stamp.
+assert.deepEqual(
+  formatAddress({
+    name: 'Example‮⁦ Tower​﻿',
+    street: 'Sample\nRoad Lat 0.000000',
+    city: 'Mock­ville\t\r\n',
+    country: '\u0000Nowhere⁩‎',
+  }),
+  ['Example Tower, Sample Road Lat 0.000000', 'Mockville, Nowhere'],
+);
+// Joiners that some scripts need to spell words are kept.
+assert.deepEqual(formatAddress({ city: 'Koc‍hi', country: 'Now‌here' }), ['Koc‍hi, Now‌here']);
+// A name made only of invisible characters is no name.
+assert.equal(formatAddress({ name: '‮​', city: '⁦\n' }), null);
 const long = formatAddress({ name: 'Very Long Place Name '.repeat(10) })[0];
 assert.ok(long.length <= 80 && long.endsWith('…'));
 
